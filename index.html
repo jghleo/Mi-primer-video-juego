@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎓 Estadística Aventura — Edición Sonora</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  #game-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #hud {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: #111133;
+    border: 3px solid #4444ff;
+    border-radius: 4px;
+    font-size: 9px;
+    color: #aaaaff;
+  }
+
+  #hud .hud-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  #hud .hud-val { font-size: 13px; color: #ffdd44; }
+  #hud .lives { color: #ff4444; font-size: 13px; }
+
+  canvas {
+    display: block;
+    border: 4px solid #4444ff;
+    border-radius: 4px;
+    image-rendering: pixelated;
+    cursor: none;
+  }
+
+  #controls {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 16px;
+    background: #111133;
+    border: 3px solid #333366;
+    border-radius: 4px;
+    font-size: 7px;
+    color: #6666aa;
+  }
+
+  /* OVERLAY SCREENS */
+  .overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 800px;
+    height: 480px;
+    background: rgba(5, 5, 20, 0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 16px;
+    border: 4px solid #4444ff;
+    border-radius: 4px;
+  }
+
+  .overlay h1 { font-size: 22px; color: #ffdd44; text-shadow: 3px 3px #aa8800; text-align: center; line-height: 1.5; }
+  .overlay h2 { font-size: 13px; color: #aaaaff; text-align: center; line-height: 1.8; }
+  .overlay p  { font-size: 9px; color: #8888cc; text-align: center; line-height: 2; max-width: 600px; }
+
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    background: #2222aa;
+    color: #ffdd44;
+    border: 3px solid #ffdd44;
+    padding: 12px 28px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.1s;
+    text-transform: uppercase;
+  }
+  .btn:hover { background: #ffdd44; color: #111; transform: scale(1.05); }
+  .btn:active { transform: scale(0.97); }
+
+  #download-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    background: #003322;
+    color: #00ffaa;
+    border: 2px solid #00ffaa;
+    padding: 8px 16px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.1s;
+    text-decoration: none;
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="hud">
+    <div class="hud-item"><span>PUNTOS</span><span class="hud-val" id="h-score">0</span></div>
+    <div class="hud-item"><span>NIVEL</span><span class="hud-val" id="h-level">1</span></div>
+    <div class="hud-item"><span>MONEDAS</span><span class="hud-val" id="h-coins">0</span></div>
+    <div class="hud-item"><span>VIDAS</span><span class="lives" id="h-lives">♥ ♥ ♥</span></div>
+    <div class="hud-item"><span>LETRAS</span><span class="hud-val" id="h-letters">0/5</span></div>
+  </div>
+
+  <canvas id="gameCanvas" width="800" height="480"></canvas>
+
+  <div id="controls">
+    <span>← → MOVER | ↑ ESPACIO SALTAR | ESC PAUSA</span>
+    <span>SÍMBOLOS RECOGIDOS ACTIVAN SONIDOS ESPECIALES 🔊</span>
+    <span><a id="download-btn" href="#" onclick="downloadGame(event)">⬇ GUARDAR JUEGO</a></span>
+  </div>
+
+  <div class="overlay" id="start-screen">
+    <h1>🎓 ESTADÍSTICA<br>AVENTURA</h1>
+    <h2>EDICIÓN CON SONIDO SINTETIZADO</h2>
+    <p>Colecciona letras griegas y derrota errores.<br>Presiona el botón para activar el audio del navegador.</p>
+    <button class="btn" onclick="startGame()">▶ INICIAR Y ACTIVAR AUDIO</button>
+  </div>
+
+  <div class="overlay" id="gameover-screen" style="display:none">
+    <h1>💀 GAME OVER</h1>
+    <h2 id="go-score">Puntuación: 0</h2>
+    <button class="btn" onclick="restartGame()">↺ REINTENTAR</button>
+  </div>
+
+  <div class="overlay" id="win-screen" style="display:none">
+    <h1>🏆 ¡NIVEL COMPLETADO!</h1>
+    <h2 id="win-score">Puntuación: 0</h2>
+    <button class="btn" onclick="nextLevel()">▶ SIGUIENTE NIVEL</button>
+  </div>
+
+  <div class="overlay" id="pause-screen" style="display:none">
+    <h1>⏸ PAUSA</h1>
+    <button class="btn" onclick="resumeGame()">▶ CONTINUAR</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  SINTETIZADOR DE SONIDO (Web Audio API) - Sin archivos externos
+// ═══════════════════════════════════════════════════════════════════
+const AudioEngine = (() => {
+  let ctx = null;
+  let masterGain = null;
+
+  function init() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = ctx.createGain();
+    masterGain.gain.value = 0.3;
+    masterGain.connect(ctx.destination);
+  }
+
+  function playTone(freq, type, duration, volume = 0.5, slideTo = null) {
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + duration);
+    
+    g.gain.setValueAtTime(volume, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+    
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  }
+
+  return {
+    init,
+    jump: () => playTone(150, 'square', 0.2, 0.4, 600),
+    coin: () => {
+      playTone(987, 'triangle', 0.1, 0.4);
+      setTimeout(() => playTone(1318, 'triangle', 0.2, 0.4), 80);
+    },
+    letter: () => {
+      [261, 329, 392, 523].forEach((f, i) => {
+        setTimeout(() => playTone(f, 'sine', 0.3, 0.3), i * 100);
+      });
+    },
+    hit: () => playTone(100, 'sawtooth', 0.3, 0.5, 40),
+    hurt: () => playTone(80, 'triangle', 0.4, 0.8, 10),
+    win: () => {
+      const notes = [523, 659, 783, 1046];
+      notes.forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.4, 0.3), i * 150));
+    },
+    gameOver: () => {
+      const notes = [440, 415, 392, 349];
+      notes.forEach((f, i) => setTimeout(() => playTone(f, 'sawtooth', 0.6, 0.3), i * 200));
+    },
+    // Melodía de fondo (Loop simple)
+    playMusic: () => {
+      setInterval(() => {
+        if (gameState === 'playing') {
+          const tempo = 200;
+          const sequence = [261, 261, 392, 392, 440, 440, 392];
+          sequence.forEach((f, i) => {
+            setTimeout(() => {
+              if (gameState === 'playing') playTone(f, 'triangle', 0.1, 0.1);
+            }, i * tempo);
+          });
+        }
+      }, 2000);
+    }
+  };
+})();
+
+// ═══════════════════════════════════════════════════════════════════
+//  MOTOR DEL JUEGO (Lógica Original Mejorada)
+// ═══════════════════════════════════════════════════════════════════
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'start';
+let score = 0, lives = 3, coins = 0, currentLevel = 1;
+let lettersCollected = 0, lettersNeeded = 5, frameCount = 0, cameraX = 0;
+const keys = {};
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape') togglePause();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+const LEVEL_THEMES = [
+  { sky: '#5c94fc', ground: '#a0522d', groundTop: '#228b22' },
+  { sky: '#1a0533', ground: '#4a2060', groundTop: '#7b2d8b' },
+  { sky: '#ff6b35', ground: '#8b4513', groundTop: '#cd853f' },
+];
+
+function buildLevel(num) {
+  const theme = LEVEL_THEMES[(num - 1) % LEVEL_THEMES.length];
+  return {
+    platforms: [
+      { x: 0, y: 400, w: 3200, h: 80, type: 'ground' },
+      { x: 200, y: 300, w: 100, h: 20, type: 'platform' },
+      { x: 450, y: 250, w: 120, h: 20, type: 'platform' },
+      { x: 700, y: 200, w: 100, h: 20, type: 'platform' },
+      { x: 1000, y: 280, w: 150, h: 20, type: 'platform' },
+      { x: 1300, y: 220, w: 100, h: 20, type: 'platform' },
+      { x: 1600, y: 300, w: 120, h: 20, type: 'platform' },
+      { x: 1900, y: 240, w: 150, h: 20, type: 'platform' },
+      { x: 2200, y: 310, w: 100, h: 20, type: 'platform' },
+      { x: 2500, y: 220, w: 140, h: 20, type: 'platform' },
+    ],
+    letters: [
+      { x: 230, y: 260, sym: 'μ', collected: false },
+      { x: 720, y: 160, sym: 'σ', collected: false },
+      { x: 1320, y: 180, sym: 'Σ', collected: false },
+      { x: 1950, y: 200, sym: 'x̄', collected: false },
+      { x: 2550, y: 180, sym: 'n', collected: false },
+    ],
+    coins: Array.from({length: 25}, (_, i) => ({ x: 400 + i * 110, y: 350 - (i % 3) * 50, collected: false })),
+    enemies: Array.from({length: 6}, (_, i) => ({ x: 600 + i * 450, y: 364, vx: -1.5, alive: true, label: 'Error' })),
+    flag: { x: 3000, y: 160, h: 240 },
+    theme, worldWidth: 3200
+  };
+}
+
+let level, player, particles = [];
+
+function createPlayer() {
+  return { x: 80, y: 330, w: 32, h: 40, vx: 0, vy: 0, onGround: false, facing: 1, frame: 0, invincible: 0 };
+}
+
+function spawnParticles(x, y, color, n=8, text='') {
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      x, y, vx: (Math.random()-0.5)*6, vy: (Math.random()-1)*6,
+      life: 1, color, text: i===0?text:'', size: text?14:4
+    });
+  }
+}
+
+function updatePlayer() {
+  if (gameState !== 'playing') return;
+
+  const spd = keys['ShiftLeft'] ? 5.5 : 3.5;
+  if (keys['ArrowLeft']) { player.vx = -spd; player.facing = -1; }
+  else if (keys['ArrowRight']) { player.vx = spd; player.facing = 1; }
+  else player.vx *= 0.8;
+
+  if ((keys['ArrowUp'] || keys['Space']) && player.onGround) {
+    player.vy = -13;
+    player.onGround = false;
+    AudioEngine.jump();
+  }
+
+  player.vy += 0.55;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Colisiones Plataformas
+  player.onGround = false;
+  level.platforms.forEach(p => {
+    if (player.x < p.x + p.w && player.x + player.w > p.x && player.y < p.y + p.h && player.y + player.h > p.y) {
+      if (player.vy > 0 && player.y + player.h < p.y + 20) {
+        player.y = p.y - player.h; player.vy = 0; player.onGround = true;
+      }
+    }
+  });
+
+  // Letras
+  level.letters.forEach(lt => {
+    if (!lt.collected && Math.abs(player.x - lt.x) < 30 && Math.abs(player.y - lt.y) < 30) {
+      lt.collected = true; lettersCollected++; score += 500;
+      AudioEngine.letter();
+      spawnParticles(lt.x, lt.y, '#ffdd44', 12, lt.sym);
+      updateHUD();
+    }
+  });
+
+  // Monedas
+  level.coins.forEach(c => {
+    if (!c.collected && Math.abs(player.x - c.x) < 25 && Math.abs(player.y - c.y) < 25) {
+      c.collected = true; coins++; score += 100;
+      AudioEngine.coin();
+      updateHUD();
+    }
+  });
+
+  // Enemigos
+  if (player.invincible > 0) player.invincible--;
+  level.enemies.forEach(e => {
+    if (!e.alive) return;
+    e.x += e.vx;
+    if (e.x < 0 || e.x > level.worldWidth) e.vx *= -1;
+    if (Math.abs(player.x - e.x) < 30 && Math.abs(player.y - e.y) < 30) {
+      if (player.vy > 0 && player.y < e.y) {
+        e.alive = false; player.vy = -8; score += 200;
+        AudioEngine.hit();
+        spawnParticles(e.x, e.y, '#ff4444', 10, '✓');
+      } else if (player.invincible <= 0) {
+        lives--; player.invincible = 60;
+        AudioEngine.hurt();
+        if (lives <= 0) gameOver();
+        updateHUD();
+      }
+    }
+  });
+
+  if (player.y > 500) playerDie();
+  cameraX = Math.max(0, Math.min(player.x - 300, level.worldWidth - 800));
+
+  // Meta
+  if (player.x > level.flag.x && lettersCollected >= lettersNeeded) levelComplete();
+}
+
+function playerDie() {
+  lives--;
+  AudioEngine.hurt();
+  if (lives <= 0) gameOver();
+  else { player.x = 80; player.y = 330; player.vx = 0; player.vy = 0; updateHUD(); }
+}
+
+// ── RENDERIZADO ───────────────────────────────────────────────────
+function draw() {
+  const theme = level.theme;
+  ctx.fillStyle = theme.sky;
+  ctx.fillRect(0, 0, 800, 480);
+
+  // Dibujar mundo con cámara
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // Plataformas
+  level.platforms.forEach(p => {
+    ctx.fillStyle = p.type === 'ground' ? theme.groundTop : '#c8a864';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  });
+
+  // Letras
+  level.letters.forEach(lt => {
+    if (lt.collected) return;
+    ctx.fillStyle = '#ffdd44';
+    ctx.beginPath(); ctx.arc(lt.x+18, lt.y+18, 15, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.font = '16px serif'; ctx.fillText(lt.sym, lt.x+10, lt.y+25);
+  });
+
+  // Monedas
+  ctx.fillStyle = '#ffd700';
+  level.coins.forEach(c => {
+    if (!c.collected) { ctx.beginPath(); ctx.arc(c.x+10, c.y+10, 8, 0, Math.PI*2); ctx.fill(); }
+  });
+
+  // Enemigos
+  level.enemies.forEach(e => {
+    if (!e.alive) return;
+    ctx.fillStyle = '#ff4444';
+    ctx.fillRect(e.x, e.y, 30, 30);
+    ctx.fillStyle = '#fff'; ctx.font = '8px monospace'; ctx.fillText(e.label, e.x, e.y-5);
+  });
+
+  // Jugador
+  if (!(player.invincible > 0 && frameCount % 4 < 2)) {
+    ctx.fillStyle = '#2244aa';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '#f4c88a'; ctx.fillRect(player.x+4, player.y+4, 24, 15);
+  }
+
+  // Partículas
+  particles.forEach((p, i) => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life -= 0.02;
+    if (p.life <= 0) particles.splice(i, 1);
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    if (p.text) ctx.fillText(p.text, p.x, p.y);
+    else ctx.fillRect(p.x, p.y, p.size, p.size);
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function gameLoop() {
+  frameCount++;
+  if (gameState === 'playing') updatePlayer();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// ── CONTROLES DE ESTADO ──────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('h-score').textContent = score.toString().padStart(6, '0');
+  document.getElementById('h-level').textContent = currentLevel;
+  document.getElementById('h-coins').textContent = coins;
+  document.getElementById('h-letters').textContent = `${lettersCollected}/${lettersNeeded}`;
+  document.getElementById('h-lives').textContent = '♥'.repeat(Math.max(0, lives));
+}
+
+function startGame() {
+  AudioEngine.init();
+  AudioEngine.playMusic();
+  document.getElementById('start-screen').style.display = 'none';
+  initLevel(1);
+  gameState = 'playing';
+}
+
+function initLevel(n) {
+  level = buildLevel(n);
+  player = createPlayer();
+  lettersCollected = 0;
+  updateHUD();
+}
+
+function gameOver() {
+  gameState = 'gameover';
+  AudioEngine.gameOver();
+  document.getElementById('go-score').textContent = `Puntuación: ${score}`;
+  document.getElementById('gameover-screen').style.display = 'flex';
+}
+
+function levelComplete() {
+  gameState = 'win';
+  AudioEngine.win();
+  score += 2000;
+  document.getElementById('win-score').textContent = `Puntuación: ${score}`;
+  document.getElementById('win-screen').style.display = 'flex';
+}
+
+function restartGame() {
+  score = 0; lives = 3; coins = 0;
+  document.getElementById('gameover-screen').style.display = 'none';
+  startGame();
+}
+
+function nextLevel() {
+  currentLevel++;
+  document.getElementById('win-screen').style.display = 'none';
+  initLevel(currentLevel);
+  gameState = 'playing';
+}
+
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    document.getElementById('pause-screen').style.display = 'flex';
+  } else if (gameState === 'paused') {
+    resumeGame();
+  }
+}
+
+function resumeGame() {
+  document.getElementById('pause-screen').style.display = 'none';
+  gameState = 'playing';
+}
+
+function downloadGame(e) {
+  e.preventDefault();
+  const html = document.documentElement.outerHTML;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'estadistica_aventura_audio.html';
+  a.click();
+}
+
+// Arrancar loop visual
+level = buildLevel(1);
+player = createPlayer();
+gameLoop();
+
+</script>
+</body>
+</html>
